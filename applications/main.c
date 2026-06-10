@@ -31,44 +31,6 @@
 #define ONENET_TOPIC_DP "$sys/"ONENET_INFO_PROID"/"ONENET_INFO_DEVID"/thing/property/post"
 extern uint8_t temp, humi;
 
-void send_temperature_test(void)
-{
-    rt_err_t send_result;
-    const char *ds_name = "temperature"; // 数据流名称（需与 OneNET 平台配置一致）
-    int temp_value = 22;    // 温度值（目标 JSON 中的 25.5）
-
-    // 调用函数发送：自动生成 JSON 并通过 MQTT 发送到 OneNET
-    send_result = onenet_mqtt_upload_digit(ds_name, temp_value); // 单个数据流
-    if (send_result == 0)
-    {
-       // LOG_I("Message sent successfully!");
-    }
-    else
-    {
-       // LOG_E("Message sent Error!");
-    }
-}
-
-
-
-
-void send_humidity_test(void)
-{
-    rt_err_t send_result01;
-    const char *ds_name01 = "humidity"; // 数据流名称（需与 OneNET 平台配置一致）
-    int humidity_value = 22;    // 温度值（目标 JSON 中的 25.5）
-
-    // 调用函数发送：自动生成 JSON 并通过 MQTT 发送到 OneNET
-    send_result01 = onenet_mqtt_upload_digit(ds_name01, humidity_value); // 单个数据流
-    if (send_result01 == 0)
-    {
-       // LOG_I("Message sent successfully001!");
-    }
-    else
-    {
-        //LOG_E("Message sent Error001!");
-    }
-}
 
 void send_time_to_him(void)
 {
@@ -149,7 +111,7 @@ int main(void)
     while (count++)
     {
 
-        send_temperature_test();
+
 
         rt_snprintf(cmd_buf, sizeof(cmd_buf), "monitoringpage.t0.txt=\"%d \u2103\"",t); // \u2103 是 ℃ 的万国码
         send_hmi_cmd(cmd_buf);
@@ -158,7 +120,7 @@ int main(void)
          send_hmi_cmd(cmd_buf);
 
         rt_thread_mdelay(1000);
-        send_humidity_test();
+
         //LOG_D("Hello RT-Thread!");
         rt_thread_mdelay(1000);
         send_time_to_him();

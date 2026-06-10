@@ -5,10 +5,12 @@
 #include <stdlib.h> // 需要用到 atoi 函数
 #include <at.h> // 必须引入 AT 客户端头文件
 
+#include "rc522_door.h"     // 插入这一行
+
 rt_device_t hmi_serial;                    /* 串口设备句柄 */
 
 static struct rt_semaphore hmi_rx_sem;            /* 接收信号量 */
-uint8_t hmi_inputok=0;
+volatile uint8_t hmi_inputok=0;
 
 /* 存储当前的动态密码，0 表示当前无有效密码 */
 int current_dynamic_pwd = 0;
@@ -257,14 +259,13 @@ static void hmi_rx_thread_entry(void *parameter)
             {
             case 0:
                 /* 【修改点】：等待指纹(0xAA)、数字密码(0-9)、或 WiFi配置的开头字母('W') */
-                if (ch == FRAME_START || (ch >= '0' && ch <= '9') || ch == 'W')
+                if (ch == FRAME_START || ch == CARD_FRAME_START || (ch >= '0' && ch <= '9') || ch == 'W')
                 {
                     buffer[offset++] = ch;
                 }
                 break;
 
             case 1:
-                /* 指纹协议 A：强制判断第二个字节 */
                 if (buffer[0] == FRAME_START)
                 {
                     if (ch == FRAME_START) {
@@ -273,9 +274,23 @@ static void hmi_rx_thread_entry(void *parameter)
                         offset = 0;
                     }
                 }
+                else if (buffer[0] == CARD_FRAME_START)
+                {
+                    if (ch == CARD_FRAME_END)
+                    {
+                        /* 无命令字节的裸帧: CC DD → 直接触发 */
+                        rc522_door_trigger();
+                        offset = 0;
+                        memset(buffer, 0, FRAME_MAXLEN);
+                    }
+                    else
+                    {
+                        /* 可能是命令字节 'S'/'E'，存入，帧尾在 default 处理 */
+                        buffer[offset++] = ch;
+                    }
+                }
                 else
                 {
-                    /* 密码/WiFi 协议：直接存入 */
                     buffer[offset++] = ch;
                 }
                 break;
@@ -286,19 +301,50 @@ static void hmi_rx_thread_entry(void *parameter)
                 /* ================== 分支 A：指纹逻辑 ================== */
                 if (buffer[0] == FRAME_START && ch == FRAME_END)
                 {
-                    lenofname = offset - 8;
-                    FRstate = buffer[2];
-                    FRid = (rt_uint16_t)buffer[4] * 256 + buffer[3];
+                    if (offset >= 8)
+                    {
+                        lenofname = offset - 8;
+                        FRstate = buffer[2];
+                        FRid = (rt_uint16_t)buffer[4] * 256 + buffer[3];
 
-                    if (lenofname > 0) memcpy(name, &buffer[7], lenofname);
-                    name[lenofname] = '\0';
+                        if (lenofname >= sizeof(name))
+                        {
+                            lenofname = sizeof(name) - 1;
+                        }
+
+                        if (lenofname > 0)
+                        {
+                            memcpy(name, &buffer[7], lenofname);
+                        }
+                        name[lenofname] = '\0';
+
+                        rt_kprintf("FRstate=%d, FRid=%d, name=%s\n", FRstate, FRid, name);
+
+                        if (FRstate == 2) rt_event_send(evt_fp_p, evt_deletefr_set);
+                        hmi_inputok = 1;
+                    }
+                    else
+                    {
+                        rt_kprintf("[HMI] Invalid fingerprint frame len=%d\n", offset);
+                    }
 
                     offset = 0;
                     memset(buffer, 0, FRAME_MAXLEN);
-                    rt_kprintf("FRstate=%d, FRid=%d, name=%s\n", FRstate, FRid, name);
+                }
+                /* ================== 分支 D：刷卡帧 ================== */
+                else if (buffer[0] == CARD_FRAME_START && ch == CARD_FRAME_END)
+                {
+                    uint8_t cmd = (offset >= 3) ? buffer[1] : 0;
 
-                    if (FRstate == 2) rt_event_send(evt_fp_p, evt_deletefr_set);
-                    hmi_inputok = 1;
+                    if (cmd == CARD_CMD_SCAN || cmd == 0)
+                        rc522_door_trigger();
+                    else if (cmd == CARD_CMD_STOP)
+                        rc522_door_stop();
+
+                    rt_kprintf("[HMI] Card frame: cmd='%c'\n", cmd ? cmd : ' ');
+
+                    offset = 0;
+                    memset(buffer, 0, FRAME_MAXLEN);
                 }
                 /* ==== 结束符检测：判断末尾是否连续收到 3 个 0xFF ==== */
                 else if (offset >= 3 &&
@@ -484,6 +530,20 @@ void process_wifi_config(char *str)
         {
             *comma_pos = '\0';             // 将逗号替换为结束符，分割出账号
             char *pwd_start = comma_pos + 1; // 逗号后面紧跟着的就是密码
+
+            if (ssid_start[0] == '\0' || pwd_start[0] == '\0')
+            {
+                rt_kprintf("[System] WiFi Config format error (empty ssid/pwd).\n");
+                send_hmi_cmd("wifipage.t2.txt=\"Invalid WiFi Param\"");
+                return;
+            }
+
+            if (rt_strlen(ssid_start) > 32 || rt_strlen(pwd_start) > 64)
+            {
+                rt_kprintf("[System] WiFi Config too long (ssid/pwd).\n");
+                send_hmi_cmd("wifipage.t2.txt=\"WiFi Param Too Long\"");
+                return;
+            }
 
             rt_kprintf("[System] Get HMI WiFi Config - SSID: %s, PWD: %s\n", ssid_start, pwd_start);
 

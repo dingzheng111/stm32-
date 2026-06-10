@@ -20,7 +20,7 @@
 #define FRAME_MAXLEN  30    //整个一帧的最大长度
 #define HMI_UART_NAME "uart4"
 
-extern uint8_t hmi_inputok;
+volatile extern uint8_t hmi_inputok;
 
 
 

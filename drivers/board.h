@@ -1,4 +1,4 @@
-/*
+ /*
  * Copyright (c) 2006-2026, RT-Thread Development Team
  *
  * SPDX-License-Identifier: Apache-2.0
@@ -102,11 +102,17 @@ extern "C"
  *                             #define BSP_I2C1_SDA_PIN    GET_PIN(port, pin)   ->   GET_PIN(C, 12)
  */
 
-/*#define BSP_USING_I2C1*/
+
+#define BSP_USING_I2C1
+
+
 #ifdef BSP_USING_I2C1
-#define BSP_I2C1_SCL_PIN    GET_PIN(port, pin)
-#define BSP_I2C1_SDA_PIN    GET_PIN(port, pin)
+// 2. 定义引脚 (根据你的硬件连接修改)
+#define BSP_I2C1_SCL_PIN   GET_PIN(B, 6)
+#define BSP_I2C1_SDA_PIN   GET_PIN(B, 7)
 #endif
+
+
 
 /*#define BSP_USING_I2C2*/
 #ifdef BSP_USING_I2C2
@@ -132,14 +138,18 @@ extern "C"
  *                 such as     #define HAL_SPI_MODULE_ENABLED
  */
 
-/*#define BSP_USING_SPI1*/
-#define BSP_USING_I2C1
+#define BSP_USING_SPI1
 
-// 2. 定义引脚 (根据你的硬件连接修改)
-#define BSP_I2C1_SCL_PIN   GET_PIN(B, 6)
-#define BSP_I2C1_SDA_PIN   GET_PIN(B, 7)
+
+
 /*#define BSP_USING_SPI2*/
-/*#define BSP_USING_SPI3*/
+#define BSP_USING_SPI3
+
+#ifdef BSP_USING_SPI3
+#define BSP_SPI3_SCK_PIN    GET_PIN(B, 3)
+#define BSP_SPI3_MISO_PIN   GET_PIN(B, 4)
+#define BSP_SPI3_MOSI_PIN   GET_PIN(B, 5)
+#endif
 
 /*-------------------------- SPI CONFIG END --------------------------*/
 

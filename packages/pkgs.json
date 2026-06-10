@@ -48,5 +48,10 @@
   "path": "/packages/peripherals/as608", 
   "ver": "latest", 
   "name": "AS608"
+ }, 
+ {
+  "path": "/packages/peripherals/rc522", 
+  "ver": "v1.4.10", 
+  "name": "RC522"
  }
 ]
